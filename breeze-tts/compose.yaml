@@ -10,7 +10,9 @@ services:
     container_name: t3-voice-breeze-engine
     restart: unless-stopped
     working_dir: /opt/breeze
-    command: python -m breeze_infer.api /models/breeze-tts-2 --host 0.0.0.0 --port 7860
+    # CUDA graphs for the depth decoder and backbone decode: ~1.6x faster than eager on an RTX 3060,
+    # peak ~9 GB. --fast-backbone-prefill and --fast-all run out of memory on 12 GB.
+    command: python -m breeze_infer.api /models/breeze-tts-2 --host 0.0.0.0 --port 7860 --fast-depth-decoder --fast-backbone-decode
     volumes:
       - ./weights:/models/breeze-tts-2:ro
     healthcheck:

@@ -100,9 +100,10 @@ docker compose -f ../local-tts/compose.yaml down          # both don't fit in 12
 docker compose up -d --build
 ```
 
-It runs in eager mode and holds about 8 GB of GPU memory. On an RTX 3060 it
-makes speech at about 1.2× real time after warm-up, so a long reply takes a
-minute or two. Replies in other languages, such as Russian, fail and fall back
+It uses CUDA graphs for the depth decoder and backbone decode (the full fast
+path needs ~14 GB) and holds about 9 GB of GPU memory. On an RTX 3060 that
+makes speech faster than real time: 19 s of audio in 15 s after warm-up,
+about 1.6× faster than eager mode. Replies in other languages, such as Russian, fail and fall back
 to Google.
 
 ## Same words in the voice and the text
