@@ -3,10 +3,10 @@
 # T3 Code voice skill
 
 An agent skill that makes coding agents in [T3 Code](https://t3.codes) answer
-out loud, on demand. Ask to hear a reply ("read it", "🔊") and it comes back
-as a small player voiced by a local model or one of ChatGPT's Read Aloud
-voices; "voice on" voices every reply in the thread until "voice off". Speech
-is only made when asked for, so the GPU stays idle for replies you only read.
+out loud, on demand. Every reply gets a small "Listen" button; speech is made
+only when it is pressed, by a local model or one of ChatGPT's Read Aloud
+voices, so the GPU stays idle for replies you only read. Ask to hear a reply
+("read it", "🔊") and it plays right away; "voice off" removes the buttons.
 
 ![A voiced agent reply in T3 Code](assets/screenshot.png)
 
@@ -56,10 +56,11 @@ another server or model, for example Kokoro-FastAPI.
 uv venv ~/.agents/mlx-audio/.venv -p 3.12
 uv pip install -p ~/.agents/mlx-audio/.venv "mlx-audio[server]"
 ~/.agents/mlx-audio/.venv/bin/mlx_audio.server --host 127.0.0.1 --port 8813 \
-  --allowed-origins http://127.0.0.1
+  --allowed-origins null http://t3-page.localhost
 echo local > ~/.config/t3-voice/engines
 ```
 
+`--allowed-origins` lets the player's frame call the server (next section).
 The first request downloads the model (about 4 GB) and loads it. Run the
 server as a launchd agent so it stays up.
 
@@ -146,3 +147,19 @@ ln -s ../../.agents/skills/t3-voice ~/.codex/skills/t3-voice    # Codex
 ```
 
 [SKILL.md](skill/SKILL.md) is written for one person's setup. Adapt it to yours.
+
+## Speech on press
+
+With `--on-click` the script makes no audio. It prints a player that holds
+the cleaned-up text, and the first press of "Listen" sends it to the local
+TTS server from the browser showing T3. That browser has to reach the server:
+
+- On the machine that runs T3, the local server on 127.0.0.1:8813 works as
+  is. It must answer CORS requests from the frame's origins, `null` and
+  `http://t3-page.localhost`.
+- Elsewhere (a remote server, T3 on a phone), put a public address of a TTS
+  server in `~/.config/t3-voice/browser-url`. Protect it: anyone who has the
+  address can use the GPU.
+
+Without either, `--on-click` exits with an error and the agent sends the
+reply without a player, rather than making speech for every reply.

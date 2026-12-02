@@ -51,6 +51,10 @@ LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "mlx-community/Qwen3-TTS-12Hz-1.
 # Agents pick ChatGPT voices; the local model gets the closest of its own speakers. Other names pass through,
 # so --voice Vivian or a Kokoro voice like af_heart work as well.
 LOCAL_VOICES = {"cove": "Ryan", "arbor": "Aiden", "ember": "Serena", "sol": "Ryan"}
+# --on-click: the player asks the local TTS server for speech only when Listen is pressed. The request comes
+# from the viewer's browser, so it needs an address that browser can reach: on the machine running T3 the
+# local server itself; elsewhere a public address of it (this file). The server must allow the frame's origin.
+BROWSER_URL_FILE = os.path.expanduser("~/.config/t3-voice/browser-url")
 GOOGLE_TTS_URL = "https://translate.google.com/translate_tts"
 GOOGLE_MAX_CHARS = 190  # translate_tts rejects requests over ~200 characters
 GOOGLE_TEMPO = 1.25  # Ilias listens to the Google voice sped up; ffmpeg applies it (translate_tts ignores ttsspeed)
@@ -178,6 +182,19 @@ def local(text, voice):
     return audio
 
 
+def on_click_request(text, voice):
+    """The request the player sends on the first press; exits when no TTS server is reachable for it."""
+    try:
+        with open(BROWSER_URL_FILE) as f:
+            url = f.read().strip()
+    except OSError:
+        url = LOCAL_URL if "local" in engines() else ""
+    if not url:  # making speech for every reply here is what --on-click avoids, so make none
+        sys.exit("t3-voice: --on-click needs the local engine or ~/.config/t3-voice/browser-url; no player")
+    body = {"model": LOCAL_MODEL, "input": text, "voice": LOCAL_VOICES.get(voice, voice), "response_format": "mp3"}
+    return {"url": url, "body": body}
+
+
 def google_pieces(text):
     """Split at sentence ends, then at commas and spaces, into pieces Google Translate accepts."""
     pieces, current = [], ""
@@ -280,8 +297,15 @@ PLAYER = (
     '#p.c #s,#p.c #r{display:none}</style>'
     '<div id=p class=c><button id=g>▶&#xFE0E; __LABEL__</button><input id=s type=range min=0 max=1 step=any value=0>'
     '<span id=t></span><button id=r>1×</button></div><audio id=a preload=metadata></audio><script>'
-    'const S="__PATH__",b=atob(S.slice(S.indexOf(",")+1));'
-    'a.src=URL.createObjectURL(new Blob([Uint8Array.from(b,c=>c.charCodeAt(0)).slice(8)],{type:"audio/mpeg"}));'
+    # Audio comes inlined (S, a data URL made by html_render from the .png path) or, with --on-click, from
+    # the TTS server on the first press (Q: the request to send).
+    'const S="__PATH__",Q=__ONCLICK__;let ready=!Q;'
+    'if(!Q){const b=atob(S.slice(S.indexOf(",")+1));'
+    'a.src=URL.createObjectURL(new Blob([Uint8Array.from(b,c=>c.charCodeAt(0)).slice(8)],{type:"audio/mpeg"}))}'
+    'const need=async()=>{if(ready)return;g.textContent="… __MAKING__";'
+    'const x=await fetch(Q.url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Q.body)});'
+    'if(!x.ok)throw Error("HTTP "+x.status);a.src=URL.createObjectURL(await x.blob());ready=true};'
+    'const start=()=>need().then(()=>a.play()).catch(e=>{g.textContent="✕ __FAILED__";g.title=String(e);L("error")});'
     'const R=[1,1.25,1.5,1.75,2],f=x=>(x/60|0)+":"+String(x%60|0).padStart(2,"0");'
     'let k=0,pos=0;const rate=()=>{a.defaultPlaybackRate=a.playbackRate=R[k];r.textContent=R[k]+"×"};rate();'
     # Listening statistics: each event goes to the collector as a beacon (no reply needed, no CORS preflight).
@@ -294,14 +318,14 @@ PLAYER = (
     'const go=()=>{if(pos&&a.readyState&&a.paused&&!a.currentTime)a.currentTime=pos};'
     'E&&fetch(E+"?id="+I).then(x=>x.json()).then(x=>{k=Math.max(0,R.indexOf(x.rate));rate();'
     'if(x.at>1&&p.className){pos=x.at;g.textContent="▶\uFE0E __RESUME__ · "+f(pos);go()}}).catch(()=>{});'
-    'g.onclick=()=>a.paused?a.play():a.pause();'
+    'g.onclick=()=>a.paused?start():a.pause();'
     'a.onplay=()=>{L("play",{by:U});U="user";p.className="";g.textContent="❚❚"};'
     'a.onpause=()=>{L("pause");g.textContent="▶\uFE0E"};addEventListener("pagehide",()=>a.paused||L("leave"));'
     'a.onloadedmetadata=a.ontimeupdate=()=>{go();s.max=a.duration||1;s.value=a.currentTime;'
     't.textContent=p.className?f(a.duration||0):f(a.currentTime)+" / "+f(a.duration||0)};s.oninput=()=>a.currentTime=+s.value;'
     # Media keys and a "play/pause" gesture reach the reply through the app's media session; at the end it
     # rewinds and stays paused, so the session (and the gesture) survives to play it again.
-    'const M=navigator.mediaSession;if(M){M.setActionHandler("play",()=>a.play());M.setActionHandler("pause",()=>a.pause());'
+    'const M=navigator.mediaSession;if(M){M.setActionHandler("play",start);M.setActionHandler("pause",()=>a.pause());'
     'M.setActionHandler("stop",()=>{a.pause();a.currentTime=0})}a.onended=()=>{L("ended");a.currentTime=0;a.pause()};L("shown",{fresh:F});'
     # Only an --autoplay reply starts by itself, and only when freshly made, not when the thread is reopened.
     '__AUTOPLAY__&&F&&(U="auto",a.play().catch(()=>{U="user";L("blocked")}))</script>'
@@ -407,6 +431,8 @@ def main():
     parser.add_argument("--last", action="store_true", help="speak the previous reply of this session")
     parser.add_argument("--autoplay", action="store_true", help="start playing as soon as the reply appears")
     parser.add_argument("--karaoke", action="store_true", help="show the whole reply and highlight the sentence being read")
+    parser.add_argument("--on-click", action="store_true",
+                        help="make no speech now: the Listen button asks the local TTS server when pressed")
     parser.add_argument("--voice", default="sol", help="ChatGPT voice: arbor, sol, breeze, juniper, maple, vale, ... (default: sol)")
     args = parser.parse_args()
 
@@ -419,8 +445,9 @@ def main():
         text = speakable(reply)
     if not text:
         sys.exit("nothing to speak")
+    on_click = on_click_request(text, args.voice) if args.on_click and not (args.autoplay or args.karaoke) else None
     audio, failures = None, []
-    for name in engines():
+    for name in [] if on_click else engines():
         try:
             if name == "local":
                 audio, engine = local(text, args.voice), f"local/{LOCAL_VOICES.get(args.voice, args.voice)}"
@@ -431,7 +458,9 @@ def main():
             failures.append(str(error))
             if name == "chatgpt":
                 request_repair(str(error), "Google Translate")
-    if audio is None:
+    if on_click:
+        audio, engine = b"", f"on-click/{on_click['body']['voice']}"
+    elif audio is None:
         failure = "; ".join(failures) or "no voice engine configured"
         NOTES.append(f"{failure}; using Google Translate")
         try:
@@ -444,19 +473,26 @@ def main():
         if time.time() - os.path.getmtime(old) > 7 * 86400:
             os.remove(old)
     reply_id = uuid.uuid4().hex[:12]
-    path = f"{OUT_DIR}/{reply_id}.png"
-    with open(path, "wb") as f:
-        f.write(PNG_SIGNATURE + audio)
+    path = "" if on_click else f"{OUT_DIR}/{reply_id}.png"
+    if path:
+        with open(path, "wb") as f:
+            f.write(PNG_SIGNATURE + audio)
 
     russian = re.search(r"[а-яё]", text, re.I)
     player = PLAYER.replace("__LABEL__", "Прослушать" if russian else "Listen")
     player = player.replace("__RESUME__", "Продолжить" if russian else "Resume").replace("__AUTOPLAY__", str(int(args.autoplay)))
     player = player.replace("__ID__", reply_id).replace("__STATS__", stats_url())
+    player = player.replace("__MAKING__", "Готовлю" if russian else "Making speech")
+    player = player.replace("__FAILED__", "Голос недоступен" if russian else "Voice unavailable")
+    player = player.replace("__ONCLICK__", json.dumps(on_click, ensure_ascii=False).replace("</", "<\\/") if on_click else "0")
     if args.karaoke:
         times = json.dumps(sentence_starts(spoken, audio))
         player = KARAOKE.replace("__BODY__", body).replace("__PLAYER__", player).replace("__TIMES__", times)
     log_reply(reply_id, args, engine, text)
-    NOTES.append(f"{engine}, {len(text)} chars, {len(audio) // 1024} KiB, synthesized in {time.time() - started:.1f}s")
+    if on_click:
+        NOTES.append(f"{engine}, {len(text)} chars: speech is made when Listen is pressed")
+    else:
+        NOTES.append(f"{engine}, {len(text)} chars, {len(audio) // 1024} KiB, synthesized in {time.time() - started:.1f}s")
     # Agents tended to write the final message anew after voicing it, sometimes in another language.
     if args.karaoke:
         NOTES.append("the reply is in the player; send one short line as the final message.")
