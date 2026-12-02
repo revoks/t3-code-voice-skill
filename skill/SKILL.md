@@ -5,7 +5,7 @@ description: always enabled — use for every reply, unless the user explicitly 
 
 # t3-voice
 
-Always on: voice every reply unless Ilias explicitly asks not to.
+Always on: voice every reply unless the user explicitly asks not to.
 
 Paths, URLs and code blocks are not read aloud, so write files as named links:
 `[SKILL.md](/abs/path/SKILL.md)`.
@@ -24,11 +24,13 @@ Paths, URLs and code blocks are not read aloud, so write files as named links:
 4. Send the same text as your final reply. The player sits above it.
 
 Without `--autoplay` the player is a quiet "Listen" button: the default. Add
-`--autoplay` only when Ilias needs to hear the answer now: he says he is busy
-or away from the screen, or asks for a voice answer.
+`--autoplay` only when the user needs to hear the answer now: they say they are busy
+or away from the screen, or ask for a voice answer.
 
 If the script fails, send the reply as text with one line saying the voice
 failed.
 
 Voices: Claude Opus `--voice cove`, Claude Fable `--voice ember`, Codex
-`--voice arbor`.
+`--voice arbor`. With `local` in `~/.config/t3-voice/engines`, speech comes
+from the TTS server on 127.0.0.1:8813 (see the README); Qwen3-TTS maps these
+voices to its speakers Ryan, Serena and Aiden.
