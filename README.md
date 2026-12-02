@@ -3,9 +3,10 @@
 # T3 Code voice skill
 
 An agent skill that makes coding agents in [T3 Code](https://t3.codes) answer
-out loud. Every reply comes with a small player voiced by one of ChatGPT's
-Read Aloud voices: a quiet "Listen" button above the reply, or, when the
-answer is needed right away, a player that starts on its own.
+out loud, on demand. Ask to hear a reply ("read it", "🔊") and it comes back
+as a small player voiced by a local model or one of ChatGPT's Read Aloud
+voices; "voice on" voices every reply in the thread until "voice off". Speech
+is only made when asked for, so the GPU stays idle for replies you only read.
 
 ![A voiced agent reply in T3 Code](assets/screenshot.png)
 

@@ -1,11 +1,22 @@
 ---
 name: t3-voice
-description: always enabled — use for every reply, unless the user explicitly asks not to
+description: Read replies aloud on request. Use when the user asks to hear a reply ("read it aloud", "voice it", "listen", "🔊"), asks for voice answers ("voice on"), or says they are away from the screen. Don't voice replies otherwise.
 ---
 
 # t3-voice
 
-Always on: voice every reply unless the user explicitly asks not to.
+Voice is on demand: speech takes GPU time, and most replies are read, not
+heard. Voice a reply only when one of these applies:
+
+- **Read the last reply:** the user asks to hear the previous reply ("read it",
+  "voice that", "🔊"). Voice that reply, not a new one: in Claude Code run
+  `speak.py --last --autoplay`; elsewhere pipe the previous reply's text in.
+  Then answer with one short line, not the reply again.
+- **Voice this answer:** the request itself asks for a spoken answer, or the
+  user says they are busy or away from the screen. Voice the reply with
+  `--autoplay`.
+- **Voice on:** the user says "voice on" (or similar). Voice every reply in
+  this thread, without `--autoplay`, until they say "voice off".
 
 Paths, URLs and code blocks are not read aloud, so write files as named links:
 `[SKILL.md](/abs/path/SKILL.md)`.
@@ -23,9 +34,8 @@ Paths, URLs and code blocks are not read aloud, so write files as named links:
    `height` = `80`. Skip `html_preview`.
 4. Send the same text as your final reply. The player sits above it.
 
-Without `--autoplay` the player is a quiet "Listen" button: the default. Add
-`--autoplay` only when the user needs to hear the answer now: they say they are busy
-or away from the screen, or ask for a voice answer.
+Without `--autoplay` the player is a quiet "Listen" button; with it, playback
+starts on its own.
 
 If the script fails, send the reply as text with one line saying the voice
 failed.
