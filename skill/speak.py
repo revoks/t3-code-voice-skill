@@ -429,6 +429,8 @@ KARAOKE = (
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--last", action="store_true", help="speak the previous reply of this session")
+    parser.add_argument("--note", action="store_true",
+                        help="the text is a spoken note to go with the written reply, not the reply itself")
     parser.add_argument("--autoplay", action="store_true", help="start playing as soon as the reply appears")
     parser.add_argument("--karaoke", action="store_true", help="show the whole reply and highlight the sentence being read")
     parser.add_argument("--on-click", action="store_true",
@@ -496,6 +498,8 @@ def main():
     # Agents tended to write the final message anew after voicing it, sometimes in another language.
     if args.karaoke:
         NOTES.append("the reply is in the player; send one short line as the final message.")
+    elif args.note:
+        NOTES.append("this is the spoken note; send your full written reply as the final message, as usual.")
     elif not args.last:
         NOTES.append(f"send exactly this as the final message, same words and language:\n{reply.strip()}")
         # hooks/voice-reply-match.py compares the final message of this Claude Code session with it.
