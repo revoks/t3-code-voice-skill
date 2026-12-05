@@ -47,7 +47,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ARBOR_URL = os.environ.get("ARBOR_TTS_URL", "http://127.0.0.1:8811/v1/audio/speech")
 ENGINES_FILE = os.path.expanduser("~/.config/t3-voice/engines")
 LOCAL_URL = os.environ.get("LOCAL_TTS_URL", "http://127.0.0.1:8813/v1/audio/speech")
-LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16")
+LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit")
 # Agents pick ChatGPT voices; the local model gets the closest of its own speakers. Other names pass through,
 # so --voice Vivian or a Kokoro voice like af_heart work as well.
 LOCAL_VOICES = {"cove": "Ryan", "arbor": "Aiden", "ember": "Serena", "sol": "Ryan"}
