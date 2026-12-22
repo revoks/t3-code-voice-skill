@@ -48,14 +48,14 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ARBOR_URL = os.environ.get("ARBOR_TTS_URL", "http://127.0.0.1:8811/v1/audio/speech")
 ENGINES_FILE = os.path.expanduser("~/.config/t3-voice/engines")
 LOCAL_URL = os.environ.get("LOCAL_TTS_URL", "http://127.0.0.1:8813/v1/audio/speech")
-# The local voice: Kokoro (82M), as Careerfolio's live calls use it: about half a second for a note, an even
+# The local voice: Kokoro (82M): about half a second for a note, an even
 # delivery and no stray laughs or hums. Kokoro speaks only English (American and British), so other text goes to
 # Qwen3-TTS, asked for the language, a calm delivery and an end (without one it can hum on after a short line).
 # LOCAL_TTS_MODEL sends everything to one model instead.
 LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "")
 KOKORO_MODEL = "mlx-community/Kokoro-82M-bf16"
 QWEN_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit"
-LOCAL_SPEED = 0.88  # Kokoro at 1.0 is quick for talk; Careerfolio's calm tone uses 0.88
+LOCAL_SPEED = 0.88  # Kokoro at 1.0 is quick for talk
 # Agents pick ChatGPT voices; each model gets the closest of its own speakers. Other names pass through,
 # so --voice am_michael or --voice Vivian work as well.
 KOKORO_VOICES = {"cove": "af_heart", "sol": "af_heart", "ember": "bf_emma", "arbor": "am_michael"}
