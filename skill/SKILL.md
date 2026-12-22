@@ -54,5 +54,5 @@ the voice failed.
 
 Voices: Claude Opus `--voice cove`, Claude Fable `--voice ember`, Codex
 `--voice arbor`. With `local` in `~/.config/t3-voice/engines`, speech comes
-from the TTS server on 127.0.0.1:8813 (see the README); Qwen3-TTS maps these
-voices to its speakers Ryan, Serena and Aiden.
+from the TTS server on 127.0.0.1:8813 (see the README): Kokoro for English
+(af_heart, bf_emma, am_michael), Qwen3-TTS for other languages.

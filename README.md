@@ -40,24 +40,29 @@ estimated from sentence lengths and moved to the nearest pause in the audio.
   endpoint at `127.0.0.1:8811`. You can point the script at another address
   with `ARBOR_TTS_URL`.
 - **Local models** run on your machine, with no account and no network. Any
-  server with an OpenAI-compatible `/v1/audio/speech` endpoint works; the
-  default is [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B through
-  [mlx-audio](https://github.com/Blaizzy/mlx-audio) on Apple Silicon. On an M5
-  it makes speech a bit faster than real time. Each agent's ChatGPT voice maps
-  to a Qwen speaker (`cove` → Ryan, `arbor` → Aiden, `ember` → Serena); any
-  other `--voice` is passed to the server as is.
+  server with an OpenAI-compatible `/v1/audio/speech` endpoint works. By
+  default English goes to [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)
+  82M and other languages to [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)
+  1.7B (4-bit), both through [mlx-audio](https://github.com/Blaizzy/mlx-audio)
+  on Apple Silicon. Kokoro makes a short note in about half a second and reads
+  it evenly, at speed 0.88; Qwen is asked for the language, a calm delivery and
+  a length limit, since on its own it can add laughs and hums. Each agent's
+  ChatGPT voice maps to a speaker of each model (`cove` → af_heart / Ryan,
+  `arbor` → am_michael / Aiden, `ember` → bf_emma / Serena); any other
+  `--voice` is passed to the server as is.
 - **Google Translate's free voice** takes over when the other voices fail.
 
 Pick the voices to try, in order, in `~/.config/t3-voice/engines` (or the
 `T3_VOICE_ENGINES` variable): `chatgpt` (the default), `local`, or both, such
 as `local chatgpt`. `LOCAL_TTS_URL` and `LOCAL_TTS_MODEL` point the script at
-another server or model, for example Kokoro-FastAPI.
+another server or send everything to one model.
 
 ### Set up the local voice on a Mac
 
 ```bash
 uv venv ~/.agents/mlx-audio/.venv -p 3.12
-uv pip install -p ~/.agents/mlx-audio/.venv "mlx-audio[server]"
+uv pip install -p ~/.agents/mlx-audio/.venv "mlx-audio[server]" "misaki[en]" \
+  en-core-web-sm@https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 ~/.agents/mlx-audio/.venv/bin/mlx_audio.server --host 127.0.0.1 --port 8813 \
   --allowed-origins null http://t3-page.localhost
 echo local > ~/.config/t3-voice/engines

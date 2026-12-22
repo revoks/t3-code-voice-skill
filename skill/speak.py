@@ -27,6 +27,7 @@ import glob
 import html
 import http.client
 import json
+import math
 import os
 import re
 import subprocess
@@ -47,10 +48,21 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ARBOR_URL = os.environ.get("ARBOR_TTS_URL", "http://127.0.0.1:8811/v1/audio/speech")
 ENGINES_FILE = os.path.expanduser("~/.config/t3-voice/engines")
 LOCAL_URL = os.environ.get("LOCAL_TTS_URL", "http://127.0.0.1:8813/v1/audio/speech")
-LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit")
-# Agents pick ChatGPT voices; the local model gets the closest of its own speakers. Other names pass through,
-# so --voice Vivian or a Kokoro voice like af_heart work as well.
-LOCAL_VOICES = {"cove": "Ryan", "arbor": "Aiden", "ember": "Serena", "sol": "Ryan"}
+# The local voice: Kokoro (82M), as Careerfolio's live calls use it: about half a second for a note, an even
+# delivery and no stray laughs or hums. Kokoro speaks only English (American and British), so other text goes to
+# Qwen3-TTS, asked for the language, a calm delivery and an end (without one it can hum on after a short line).
+# LOCAL_TTS_MODEL sends everything to one model instead.
+LOCAL_MODEL = os.environ.get("LOCAL_TTS_MODEL", "")
+KOKORO_MODEL = "mlx-community/Kokoro-82M-bf16"
+QWEN_MODEL = "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit"
+LOCAL_SPEED = 0.88  # Kokoro at 1.0 is quick for talk; Careerfolio's calm tone uses 0.88
+# Agents pick ChatGPT voices; each model gets the closest of its own speakers. Other names pass through,
+# so --voice am_michael or --voice Vivian work as well.
+KOKORO_VOICES = {"cove": "af_heart", "sol": "af_heart", "ember": "bf_emma", "arbor": "am_michael"}
+QWEN_VOICES = {"cove": "Ryan", "sol": "Ryan", "ember": "Serena", "arbor": "Aiden"}
+QWEN_LANGUAGES = {"ru": "russian", "zh": "chinese", "ja": "japanese", "ko": "korean"}
+QWEN_DIRECTION = ("Speak in a calm, even, friendly tone at a natural pace, with neutral emotion. "
+                  "Say only the words given. No laughing, no sighing, no humming, no filler sounds.")
 # --on-click: the player asks the local TTS server for speech only when Listen is pressed. The request comes
 # from the viewer's browser, so it needs an address that browser can reach: on the machine running T3 the
 # local server itself; elsewhere a public address of it (this file). The server must allow the frame's origin.
@@ -168,9 +180,40 @@ def engines():
     return [n for n in re.split(r"[\s,]+", names.lower()) if n in ("chatgpt", "local")]
 
 
+def language(text):
+    """The language of the text, as far as the voice needs it: en, ru, zh, ja or ko."""
+    for code, letters in (("ru", r"[а-яё]"), ("ja", r"[\u3040-\u30ff]"), ("ko", r"[\uac00-\ud7af]"), ("zh", r"[\u4e00-\u9fff]")):
+        if re.search(letters, text, re.I):
+            return code
+    return "en"
+
+
+def speech_body(text, voice):
+    """The OpenAI-style speech request for the local server, in the terms of the model that gets the text."""
+    kokoro_voice = KOKORO_VOICES.get(voice, voice)
+    if LOCAL_MODEL:
+        model = LOCAL_MODEL
+    elif language(text) == "en" and re.fullmatch(r"[abefhijpz][fm]_\w+", kokoro_voice):
+        model = KOKORO_MODEL
+    else:
+        model = QWEN_MODEL
+    body = {"model": model, "input": text, "response_format": "mp3"}
+    name = model.lower()
+    if "kokoro" in name:
+        # The first letter of a Kokoro voice is its accent, and the model has to be told it as well.
+        body.update(voice=kokoro_voice, speed=LOCAL_SPEED, lang_code="b" if kokoro_voice.startswith("b") else "a")
+    elif "qwen3-tts" in name:
+        words = len(text.split())
+        body.update(voice=QWEN_VOICES.get(voice, voice), lang_code=QWEN_LANGUAGES.get(language(text), "english"),
+                    instruct=QWEN_DIRECTION, max_tokens=math.ceil(12.5 * (words * 0.6 + 1.5)))
+    else:
+        body["voice"] = voice
+    return body
+
+
 def local(text, voice):
     """A TTS model on this machine behind an OpenAI-compatible endpoint (mlx-audio, Kokoro-FastAPI, ...)."""
-    body = {"model": LOCAL_MODEL, "input": text, "voice": LOCAL_VOICES.get(voice, voice), "response_format": "mp3"}
+    body = speech_body(text, voice)
     request = urllib.request.Request(LOCAL_URL, json.dumps(body).encode(), {"Content-Type": "application/json"})
     try:  # the first request after the server starts also loads the model
         with urllib.request.urlopen(request, timeout=600) as response:
@@ -179,7 +222,7 @@ def local(text, voice):
         raise SystemExit(f"local TTS failed: {error}")
     if not audio:
         raise SystemExit("local TTS returned no audio")
-    return audio
+    return audio, body["voice"]
 
 
 def on_click_request(text, voice):
@@ -191,8 +234,7 @@ def on_click_request(text, voice):
         url = LOCAL_URL if "local" in engines() else ""
     if not url:  # making speech for every reply here is what --on-click avoids, so make none
         sys.exit("t3-voice: --on-click needs the local engine or ~/.config/t3-voice/browser-url; no player")
-    body = {"model": LOCAL_MODEL, "input": text, "voice": LOCAL_VOICES.get(voice, voice), "response_format": "mp3"}
-    return {"url": url, "body": body}
+    return {"url": url, "body": speech_body(text, voice)}
 
 
 def google_pieces(text):
@@ -452,7 +494,8 @@ def main():
     for name in [] if on_click else engines():
         try:
             if name == "local":
-                audio, engine = local(text, args.voice), f"local/{LOCAL_VOICES.get(args.voice, args.voice)}"
+                audio, spoken_by = local(text, args.voice)
+                engine = f"local/{spoken_by}"
             else:
                 audio, engine = chatgpt(text, args.voice), f"chatgpt/{args.voice}"
             break
