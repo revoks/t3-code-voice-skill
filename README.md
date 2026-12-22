@@ -116,6 +116,26 @@ makes speech faster than real time: 19 s of audio in 15 s after warm-up,
 about 1.6× faster than eager mode. Replies in other languages, such as Russian, fail and fall back
 to Google.
 
+### Juniper in Home Assistant
+
+[`home-assistant/`](home-assistant) makes the Breeze voice the voice of Home
+Assistant's Assist, so you can control the house by talking to the Home
+Assistant app. Two small containers speak Wyoming, Home Assistant's voice
+protocol: a bridge from Wyoming to the Breeze endpoint (port 10200), and
+Whisper `small-int8` for speech-to-text on the CPU (port 10300). Home
+Assistant must reach them on 127.0.0.1, so run it on the same machine.
+
+```bash
+cd home-assistant
+docker compose up -d
+```
+
+In Home Assistant, add the Wyoming Protocol integration twice, with host
+`127.0.0.1` and ports 10200 and 10300. Then, under Settings, Voice
+assistants, make a pipeline with `faster-whisper` for speech-to-text and
+`openai` with voice Juniper for text-to-speech, and set it as preferred. On
+an RTX 3060, a spoken reply arrives about 2 s after the command.
+
 ## Same words in the voice and the text
 
 Agents sometimes wrote the final message again after voicing it, and then it

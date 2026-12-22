@@ -1,0 +1,34 @@
+# Juniper as Home Assistant's Assist voice, plus Whisper speech-to-text, both over Wyoming.
+# Needs the Breeze server from ../breeze-tts running (it joins its Docker network).
+#   docker compose up -d     start (and on every boot, via restart policy)
+# Then in Home Assistant: Settings > Devices & services > Add integration > Wyoming Protocol,
+# host 127.0.0.1, once with port 10200 (voice) and once with port 10300 (Whisper).
+services:
+  juniper-wyoming:            # text-to-speech on 127.0.0.1:10200
+    image: ghcr.io/roryeckel/wyoming_openai:latest
+    container_name: ha-juniper-wyoming
+    restart: unless-stopped
+    entrypoint: [python, -m, wyoming_openai]
+    command:
+      - --uri=tcp://0.0.0.0:10200
+      - --languages=en
+      - --tts-backend=OPENAI
+      - --tts-openai-url=http://t3-voice-breeze:8813/v1
+      - --tts-openai-key=none
+      - --tts-models=breeze-tts-2
+      - --tts-voices=juniper
+      - '--tts-voice-labels={"juniper": "Juniper"}'
+      - --tts-concurrent-requests=1   # one GPU; parallel sentences only queue up
+    ports: ["127.0.0.1:10200:10200"]
+    networks: [breeze]
+  whisper:                    # speech-to-text on 127.0.0.1:10300, on the CPU so it leaves the GPU to Breeze
+    image: rhasspy/wyoming-whisper:latest
+    container_name: ha-whisper
+    restart: unless-stopped
+    command: --uri=tcp://0.0.0.0:10300 --data-dir=/data --model=small-int8 --language=en --beam-size=1
+    volumes: ["./whisper-data:/data"]
+    ports: ["127.0.0.1:10300:10300"]
+networks:
+  breeze:
+    name: breeze-tts_default
+    external: true
