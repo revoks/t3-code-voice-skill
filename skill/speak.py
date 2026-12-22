@@ -69,7 +69,7 @@ QWEN_DIRECTION = ("Speak in a calm, even, friendly tone at a natural pace, with 
 BROWSER_URL_FILE = os.path.expanduser("~/.config/t3-voice/browser-url")
 GOOGLE_TTS_URL = "https://translate.google.com/translate_tts"
 GOOGLE_MAX_CHARS = 190  # translate_tts rejects requests over ~200 characters
-GOOGLE_TEMPO = 1.25  # Ilias listens to the Google voice sped up; ffmpeg applies it (translate_tts ignores ttsspeed)
+GOOGLE_TEMPO = 1.25  # the Google voice is slow, so it is sped up; ffmpeg applies it (translate_tts ignores ttsspeed)
 def last_reply():
     """Final text of the previous completed turn in this Claude Code session."""
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Listening statistics for voiced replies, per agent.
 
-A reply counts as seen once its player has loaded in Ilias's app. Among seen
+A reply counts as seen once its player has loaded in the T3 app. Among seen
 replies:
 - played: the audio ran (by itself or after a press);
 - finished: playback reached 90% of the audio;

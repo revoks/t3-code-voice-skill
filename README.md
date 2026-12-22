@@ -11,6 +11,10 @@ Aloud voices, so the GPU stays idle for notes you skip. Ask to hear a whole
 reply ("read it", "🔊") and it plays right away; "voice off" removes the
 buttons.
 
+It runs on local voices first: Kokoro and Qwen3-TTS on a Mac through
+mlx-audio, or Qwen3-TTS and Breeze TTS 2 in Docker on a Linux GPU box, which
+also gives Home Assistant its voice.
+
 ![A voiced agent reply in T3 Code](assets/screenshot.png)
 
 ## How it works
@@ -69,8 +73,10 @@ echo local > ~/.config/t3-voice/engines
 ```
 
 `--allowed-origins` lets the player's frame call the server (next section).
-The first request downloads the model (about 4 GB) and loads it. Run the
-server as a launchd agent so it stays up.
+The first request for each model downloads and loads it: Kokoro is about
+340 MB, the 4-bit Qwen about 2.3 GB. Run the server as a launchd agent so it
+stays up, and set `HF_HUB_OFFLINE=1` in it once the models are there.
+Kokoro needs `misaki` and the spaCy English model, installed above.
 
 ### Set up the local voice on Linux with an NVIDIA GPU
 
@@ -168,7 +174,7 @@ That thread usually renews an expired ChatGPT session.
 ## Install
 
 ```bash
-git clone https://github.com/iliyasone/t3-code-voice-skill
+git clone https://github.com/revoks/t3-code-voice-skill
 ln -s "$PWD/t3-code-voice-skill/skill" ~/.agents/skills/t3-voice
 ln -s ../../.agents/skills/t3-voice ~/.claude/skills/t3-voice   # Claude Code
 ln -s ../../.agents/skills/t3-voice ~/.codex/skills/t3-voice    # Codex
@@ -191,3 +197,13 @@ TTS server from the browser showing T3. That browser has to reach the server:
 
 Without either, `--on-click` exits with an error and the agent sends the
 reply without a player, rather than making speech for every reply.
+
+## Origins
+
+This started as a fork of
+[iliyasone/t3-code-voice-skill](https://github.com/iliyasone/t3-code-voice-skill),
+which voiced replies with ChatGPT's Read Aloud voices. It has since been
+rebuilt around local models, spoken notes and speech on press, and is
+developed on its own. The ChatGPT voice through arbor-chatgpt-voice still
+works as an engine, but it uses ChatGPT's private API, which OpenAI's terms
+do not allow.

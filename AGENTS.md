@@ -1,38 +1,32 @@
 # Agent notes
 
-This repository is public on GitHub: `iliyasone/t3-code-voice-skill`. On
-Ilias's machine it is not installed as a skill: the voice rules live in his
-global `~/.codex/AGENTS.md`, which calls `skill/speak.py` in the project's main
-checkout, `/root/.t3/projects/t3-voice`. A change to the script takes effect
-only after it lands on `main` there; a change to the rules goes into that
-global file, with `skill/SKILL.md` kept in step for other users.
+This repository is public on GitHub: `revoks/t3-code-voice-skill`. It began
+as a fork of `iliyasone/t3-code-voice-skill` and is now developed on its own;
+nothing is sent back there.
 
-## Commits are yours
+## Where it runs
 
-Ilias leaves commits entirely to the agent. Commit and push to `main`
-yourself whenever a change is ready: no PRs, no asking first. Fast-forward
-the main checkout as well, so the script in use picks the change up. Do
-not mention commits, branches or pushes in your replies to him. He wants the
-skill to work, not to hear how it was committed.
+- **The Mac** (where T3 runs): the checkout in `~/.agents/t3-code-voice-skill`
+  is the installed skill. `~/.agents/skills/t3-voice` links to its `skill/`,
+  and `~/.claude/skills/t3-voice` and `~/.codex/skills/t3-voice` link to that.
+  A change to `skill/` takes effect at once. The TTS server is mlx-audio on
+  127.0.0.1:8813, run by the launchd agent `com.t3voice.mlx-audio`, with
+  Kokoro and the 4-bit Qwen3-TTS in its Hugging Face cache.
+- **The Linux GPU server**: a second checkout in
+  `~/.agents/t3-code-voice-skill` runs `local-tts/`, `breeze-tts/` and
+  `home-assistant/` in Docker. Fast-forward it after pushing:
+  `git fetch origin && git merge --ff-only --autostash origin/main`.
+  Its Listen buttons ask the Mac's server, since that is the browser's machine.
+
+`~/.config/t3-voice/engines` holds `local` on both.
 
 ## Public repository: nothing private
 
-Never commit secrets or personal data: webhook URLs, API keys, ChatGPT
-credentials, tokens, transcripts. They live outside the repo, in
-`~/.config/t3-voice/repair-webhook` and `~/.config/chatgpt-arbor/creds.json`.
+Never commit secrets or personal data: tokens, credentials, webhook URLs,
+transcripts, server addresses. They live outside the repo, in
+`~/.config/t3-voice/` and `~/.config/chatgpt-arbor/`.
 
-## Listening statistics
+## Listening statistics and self-repair
 
-`stats/collector.py` runs as the systemd service `t3-voice-stats` on
-127.0.0.1:8812; the Cloudflare tunnel service `cloudflared-t3-voice` publishes
-it, and its public address is in `~/.config/t3-voice/stats-url` (not in the
-repo).
-
-## Repair webhook
-
-The T3 scheduled task "t3-voice repair" (in this project, webhook trigger,
-not bound to a thread) runs the repair thread. A task keeps the provider and
-model of the thread that created it, so create it from a thread on a working
-Claude account. If you recreate it, write the new URL to
-`~/.config/t3-voice/repair-webhook`. Requests to the relay need a
-non-default User-Agent: Cloudflare answers `Python-urllib` with 403.
+`stats/collector.py` and the repair webhook are optional and not set up on
+these machines. See the README for what they need.
