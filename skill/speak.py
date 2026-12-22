@@ -6,15 +6,18 @@ Claude Code session's transcript), reads it aloud and prints a small HTML player
 to stdout for the html_render tool.
 
 Voices, tried in the order named by T3_VOICE_ENGINES or ~/.config/t3-voice/engines
-(default: "chatgpt"), then Google as the last resort:
-- chatgpt: a ChatGPT Read Aloud voice from the local arbor-tts service
+(default: "local"), then Google as the last resort:
+- local: models on this machine behind an OpenAI-compatible /v1/audio/speech
+  endpoint, by default Kokoro for English and Qwen3-TTS for other languages
+  through the mlx-audio server on Apple Silicon. No account, no network.
+- chatgpt (optional): a ChatGPT Read Aloud voice from the arbor-tts service
   (github.com/iliyasone/arbor-chatgpt-voice). When it fails, the script asks a
   T3 webhook (URL in ~/.config/t3-voice/repair-webhook) to start a thread that
   repairs it, at most once per REPAIR_COOLDOWN.
-- local: a model running on this machine behind an OpenAI-compatible
-  /v1/audio/speech endpoint, by default Qwen3-TTS through the mlx-audio server
-  on Apple Silicon. No account, no network.
 - The free Google Translate voice.
+
+With --on-click no speech is made here: the player asks the local server when
+Listen is pressed.
 
 The audio is stored as an MP3 behind an 8-byte PNG signature with a .png name:
 html_render only inlines local files that look like images, and the player
@@ -176,7 +179,7 @@ def engines():
             with open(ENGINES_FILE) as f:
                 names = f.read()
         except OSError:
-            names = "chatgpt"
+            names = "local"
     return [n for n in re.split(r"[\s,]+", names.lower()) if n in ("chatgpt", "local")]
 
 
@@ -477,7 +480,7 @@ def main():
     parser.add_argument("--karaoke", action="store_true", help="show the whole reply and highlight the sentence being read")
     parser.add_argument("--on-click", action="store_true",
                         help="make no speech now: the Listen button asks the local TTS server when pressed")
-    parser.add_argument("--voice", default="sol", help="ChatGPT voice: arbor, sol, breeze, juniper, maple, vale, ... (default: sol)")
+    parser.add_argument("--voice", default="sol", help="agent voice: cove, ember, arbor (mapped per model), or a model's own speaker such as af_heart (default: sol)")
     args = parser.parse_args()
 
     started = time.time()
